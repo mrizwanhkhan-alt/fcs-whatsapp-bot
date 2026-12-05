@@ -36,7 +36,7 @@ test("preserve original bytes and verify checksum",async()=>{
   assert.deepEqual(f.stats(),{uploads:1,downloads:2});
 });
 test("same webhook already archived does not upload again",async()=>{
-  const f=fixture({existing:[{id:"archived",size:"20",md5Checksum:"example",properties:{fcs_event_sha256:eventKey(message),fcs_pdf_sha256:validatePdf(pdf)}}]});
+  const f=fixture({existing:[{id:"archived",size:"20",md5Checksum:"example",properties:{fcs_event_sha256:eventKey(message),fcs_pdf_sha256:validatePdf(pdf),fcs_pdf_md5:"example",fcs_pdf_bytes:"20"}}]});
   assert.deepEqual(await persistApplication(message,f.deps),{fileId:"archived",duplicate:true});
   assert.deepEqual(f.stats(),{uploads:0,downloads:0});
 });
