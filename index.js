@@ -10,6 +10,7 @@ const { callingRoutes, handleCallingWebhook, isVerifiedMetaWebhook, requestRepre
 const { adminDashboard } = require("./adminDashboard");
 const { recordAdminWindows } = require("./adminMessaging");
 const { isFranchisePdf, intakeEnabled, captureFranchisePdf } = require("./franchisePdfIntake");
+const { startDiaryOutbox } = require("./franchiseDiaryOutbox");
 const { getReply } = require("./openai");
 
 const {
@@ -977,4 +978,5 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   console.log("FCS Express WhatsApp Bot Started");
   console.log("Port:", PORT);
+  startDiaryOutbox();
 });
