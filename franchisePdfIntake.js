@@ -28,6 +28,24 @@ function validatePdf(buffer) {
 function eventKey(message) {
   return crypto.createHash("sha256").update(String(message.id)).digest("hex");
 }
+function normalizePhone(value) {
+  let n = String(value || "").trim().replace(/[\s()+-]/g, "");
+  if (n.startsWith("0092")) n = n.slice(2);
+  if (/^03\d{9}$/.test(n)) n = "92" + n.slice(1);
+  if (/^3\d{9}$/.test(n)) n = "92" + n;
+  return /^923\d{9}$/.test(n) ? n : "";
+}
+function senderProof(number, secret) {
+  const n = normalizePhone(number);
+  if (!n || !secret) return "";
+  return crypto.createHmac("sha256", secret).update("fcs-franchise-sender-v1:" + n).digest("hex");
+}
+function receiptProperties(message, secret) {
+  const proof = senderProof(message.from, secret);
+  const epoch = Number(message.timestamp);
+  if (!proof || !Number.isSafeInteger(epoch) || epoch <= 0 || epoch > Math.floor(Date.now()/1000) + 60) return {};
+  return { fcs_sender_hmac: proof, fcs_received_epoch: String(epoch) };
+}
 function safeName(name) {
   return String(name || "application.pdf").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
 }
@@ -78,7 +96,7 @@ function makeDrive() {
   return google.drive({ version: "v3", auth });
 }
 
-async function persistApplication(message, { drive, folderId, token, download = boundedFetch, allowMyDrive = false }) {
+async function persistApplication(message, { drive, folderId, token, download = boundedFetch, allowMyDrive = false, senderSecret = '' }) {
   if (!isFranchisePdf(message)) throw new Error("Not an identified franchise PDF");
   if (!folderId || !token) throw new Error("Application intake not configured");
   const key = eventKey(message);
@@ -128,7 +146,7 @@ async function persistApplication(message, { drive, folderId, token, download = 
       parents: [folderId],
       mimeType: "application/pdf",
       // No phone number, identity document, or applicant name in metadata.
-      properties: { fcs_event_sha256: key, fcs_pdf_sha256: hash, fcs_pdf_md5: md5, fcs_pdf_bytes: String(buffer.length) }
+      properties: { fcs_event_sha256: key, fcs_pdf_sha256: hash, fcs_pdf_md5: md5, fcs_pdf_bytes: String(buffer.length), ...receiptProperties(message, senderSecret) }
     },
     media: { mimeType: "application/pdf", body: Readable.from(buffer) },
     fields: "id,size,md5Checksum,properties"
@@ -149,10 +167,11 @@ function captureFranchisePdf(message, deps) {
     drive: makeDrive(),
     folderId: process.env.FRANCHISE_INCOMING_FOLDER_ID,
     token: process.env.WHATSAPP_TOKEN,
-    allowMyDrive: Boolean(process.env.FRANCHISE_DRIVE_OAUTH_JSON)
+    allowMyDrive: Boolean(process.env.FRANCHISE_DRIVE_OAUTH_JSON),
+    senderSecret: process.env.META_APP_SECRET
   })).finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
 }
 
-module.exports = { isFranchisePdf, intakeEnabled, captureFranchisePdf, persistApplication, validatePdf, eventKey };
+module.exports = { isFranchisePdf, intakeEnabled, captureFranchisePdf, persistApplication, validatePdf, eventKey, makeDrive, normalizePhone, senderProof };
