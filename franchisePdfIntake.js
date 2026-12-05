@@ -102,7 +102,9 @@ async function persistApplication(message, { drive, folderId, token, download = 
   if (list.nextPageToken || (list.files || []).length > 1) throw new Error("Duplicate storage records require review");
   const existing = list.files?.[0];
   if (existing) {
-    if (!existing.properties?.fcs_pdf_sha256 || !existing.size || !existing.md5Checksum) {
+    if (!existing.properties?.fcs_pdf_sha256 || !existing.size || !existing.md5Checksum ||
+        existing.properties.fcs_pdf_md5 !== existing.md5Checksum ||
+        existing.properties.fcs_pdf_bytes !== String(existing.size)) {
       throw new Error("Existing stored application requires review");
     }
     return { fileId: existing.id, duplicate: true };
@@ -126,13 +128,14 @@ async function persistApplication(message, { drive, folderId, token, download = 
       parents: [folderId],
       mimeType: "application/pdf",
       // No phone number, identity document, or applicant name in metadata.
-      properties: { fcs_event_sha256: key, fcs_pdf_sha256: hash }
+      properties: { fcs_event_sha256: key, fcs_pdf_sha256: hash, fcs_pdf_md5: md5, fcs_pdf_bytes: String(buffer.length) }
     },
     media: { mimeType: "application/pdf", body: Readable.from(buffer) },
     fields: "id,size,md5Checksum,properties"
   })).data;
   if (!stored.id || Number(stored.size) !== buffer.length || stored.md5Checksum !== md5 ||
-      stored.properties?.fcs_pdf_sha256 !== hash) throw new Error("Stored PDF verification failed");
+      stored.properties?.fcs_pdf_sha256 !== hash || stored.properties?.fcs_pdf_md5 !== md5 ||
+      stored.properties?.fcs_pdf_bytes !== String(buffer.length)) throw new Error("Stored PDF verification failed");
   return { fileId: stored.id, duplicate: false };
 }
 
