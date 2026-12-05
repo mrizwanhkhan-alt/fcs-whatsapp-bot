@@ -9,6 +9,7 @@ const { menuFlow, menuList, menuSelection, listSelection } = require("./serviceM
 const { callingRoutes, handleCallingWebhook, isVerifiedMetaWebhook, requestRepresentativeCall } = require("./callingRoutes");
 const { adminDashboard } = require("./adminDashboard");
 const { recordAdminWindows } = require("./adminMessaging");
+const { isFranchisePdf, intakeEnabled, captureFranchisePdf } = require("./franchisePdfIntake");
 const { getReply } = require("./openai");
 
 const {
@@ -869,6 +870,34 @@ const server = http.createServer((req, res) => {
         return;
       }
 
+      // Persist identified franchise applications before acknowledging the
+      // webhook. Failed storage returns non-2xx so Meta can retry.
+      // Existing calls and regular messages keep their current routing.
+      const capturedPdfIds = new Set();
+      if (intakeEnabled() && PHONE_NUMBER_ID &&
+          data.object === "whatsapp_business_account" &&
+          isVerifiedMetaWebhook(rawBody, req.headers["x-hub-signature-256"])) {
+        try {
+          for (const entry of data.entry || []) {
+            for (const change of entry.changes || []) {
+              const value = change.value || {};
+              if (change.field !== "messages" ||
+                  value.metadata?.phone_number_id !== PHONE_NUMBER_ID) continue;
+              for (const message of value.messages || []) {
+                const number = String(message.from || "");
+                if (!number || isBlocked(number) || !isFranchisePdf(message)) continue;
+                await captureFranchisePdf(message);
+                capturedPdfIds.add(message.id);
+              }
+            }
+          }
+        } catch {
+          console.error("Franchise PDF intake failed; webhook retry requested");
+          res.writeHead(503, { "Content-Type": "text/plain" });
+          return res.end("Application storage temporarily unavailable");
+        }
+      }
+
       res.writeHead(200, {
         "Content-Type": "text/plain"
       });
@@ -905,6 +934,7 @@ const server = http.createServer((req, res) => {
             // EXISTING WHATSAPP MESSAGES
 
             for (const message of value.messages || []) {
+              if (verifiedMessage && capturedPdfIds.has(message.id)) continue;
               try {
                 await processMessage(message, verifiedMessage);
               } catch (error) {
