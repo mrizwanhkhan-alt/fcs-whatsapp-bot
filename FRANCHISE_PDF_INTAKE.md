@@ -21,11 +21,17 @@ an atomic distributed lock. Test retry, restart and archive visibility.
 
 The independent Diary Register processor must review content, reject blanks,
 deduplicate logical applications, allocate permanent numbers in one writer,
-retain originals, and prepare a pending acknowledgement. This branch does
-not send numbers, process historic app-only chats, or create a new number
-without verifying the completed PDF. For final delivery, implement a durable
-outbox, match verified sender to applicant, obey the 24-hour window and
-approved templates, and reconcile uncertain delivery without blind resend.
+retain originals, and prepare a pending acknowledgement. This branch includes an optional acknowledgement outbox, disabled by default.
+It matches the sheet mobile to a keyed proof of the verified sender, checks
+that the original PDF is archived and verified, and sends only within 23h50m
+of the incoming Meta timestamp. It does not process historic app-only chats,
+create diary numbers, or send outside the service window. Configure
+FRANCHISE_ARCHIVE_FOLDER_ID and FRANCHISE_DIARY_SEND_ENABLED=true only after
+end-to-end testing. Run exactly one sender worker, with no overlapping
+instances during deployment and no sheet sorting during processing. Drive
+markers persist before sends; ambiguous outcomes remain for manual review,
+not automatic resend. Accepted by Meta is not delivered. Approved templates
+for older submissions and delivery-status reconciliation are separate work.
 
 Acceptance: npm test; verify authorized private folder permissions, matching
 phone number and app webhook, real media URL, file checksum, Drive visibility
