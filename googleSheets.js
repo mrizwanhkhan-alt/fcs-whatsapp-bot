@@ -50,22 +50,12 @@ async function getRows(sheetName, range) {
 // ========================================
 
 async function appendApplication(row) {
-  const rows =
-    await getRows(
-      "Franchise_Applications",
-      "A:T"
-    );
-
-  const nextRow = rows.length + 1;
-
-  await sheets.spreadsheets.values.update({
+  return sheets.spreadsheets.values.append({
     spreadsheetId: config.GOOGLE_SHEET_ID,
-    range:
-      `Franchise_Applications!A${nextRow}:T${nextRow}`,
+    range: "Franchise_Applications!A900:T",
     valueInputOption: "USER_ENTERED",
-    requestBody: {
-      values: [row]
-    }
+    insertDataOption: "INSERT_ROWS",
+    requestBody: { values: [row] }
   });
 }
 
@@ -74,22 +64,12 @@ async function appendApplication(row) {
 // ========================================
 
 async function appendSupplier(row) {
-  const rows =
-    await getRows(
-      "General_Suppliers",
-      "A:Q"
-    );
-
-  const nextRow = rows.length + 1;
-
-  await sheets.spreadsheets.values.update({
+  return sheets.spreadsheets.values.append({
     spreadsheetId: config.GOOGLE_SHEET_ID,
-    range:
-      `General_Suppliers!A${nextRow}:Q${nextRow}`,
+    range: "General_Suppliers!A1:Q",
     valueInputOption: "USER_ENTERED",
-    requestBody: {
-      values: [row]
-    }
+    insertDataOption: "INSERT_ROWS",
+    requestBody: { values: [row] }
   });
 }
 
@@ -98,22 +78,12 @@ async function appendSupplier(row) {
 // ========================================
 
 async function appendTransport(row) {
-  const rows =
-    await getRows(
-      "Transport_Partners",
-      "A:T"
-    );
-
-  const nextRow = rows.length + 1;
-
-  await sheets.spreadsheets.values.update({
+  return sheets.spreadsheets.values.append({
     spreadsheetId: config.GOOGLE_SHEET_ID,
-    range:
-      `Transport_Partners!A${nextRow}:T${nextRow}`,
+    range: "Transport_Partners!A1:T",
     valueInputOption: "USER_ENTERED",
-    requestBody: {
-      values: [row]
-    }
+    insertDataOption: "INSERT_ROWS",
+    requestBody: { values: [row] }
   });
 }
 
@@ -122,22 +92,12 @@ async function appendTransport(row) {
 // ========================================
 
 async function appendWarehouse(row) {
-  const rows =
-    await getRows(
-      "Warehouse_Truck_Adda",
-      "A:V"
-    );
-
-  const nextRow = rows.length + 1;
-
-  await sheets.spreadsheets.values.update({
+  return sheets.spreadsheets.values.append({
     spreadsheetId: config.GOOGLE_SHEET_ID,
-    range:
-      `Warehouse_Truck_Adda!A${nextRow}:V${nextRow}`,
+    range: "Warehouse_Truck_Adda!A1:V",
     valueInputOption: "USER_ENTERED",
-    requestBody: {
-      values: [row]
-    }
+    insertDataOption: "INSERT_ROWS",
+    requestBody: { values: [row] }
   });
 }
 
