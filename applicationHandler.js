@@ -16,7 +16,7 @@ const {
   registerUser
 } = require("./registeredUsers");
 
-const SESSION_TIMEOUT = 10 * 60 * 1000;
+const SESSION_TIMEOUT = 60 * 60 * 1000;
 
 const fields = [
   "fullName",
@@ -165,8 +165,8 @@ async function handleApplication(number, answer, context) {
       expired: true,
       reply:
         lang === "ur"
-          ? "⏰ آپ کی درخواست 10 منٹ کی غیر فعالیت کی وجہ سے ختم ہو گئی ہے۔ براہِ کرم دوبارہ شروع کریں۔"
-          : "⏰ Your application expired after 10 minutes of inactivity. Please start again."
+          ? "⏰ آپ کی درخواست 60 منٹ کی غیر فعالیت کی وجہ سے ختم ہو گئی ہے۔ براہِ کرم دوبارہ شروع کریں۔"
+          : "⏰ Your application expired after 60 minutes of inactivity. Please start again."
     };
   }
 
@@ -211,17 +211,15 @@ async function handleApplication(number, answer, context) {
   const currentField =
     fields[app.step];
 
-  app.data[currentField] =
-    convertAnswer(
-      currentField,
-      answer
-    );
+  if (!app.pendingSubmission) {
+    app.data[currentField] = convertAnswer(currentField, answer);
+  }
 
   if (app.step + 1 >= questions[lang].length) {
     const data = app.data;
 
     const applicationNumber =
-      app.consentRecord?.applicationNo || await generateApplicationNumber();
+      app.pendingSubmission?.[1] || app.consentRecord?.applicationNo || await generateApplicationNumber();
 
     const now = new Date();
 
@@ -231,7 +229,7 @@ async function handleApplication(number, answer, context) {
       nextFollowUp.getDate() + 15
     );
 
-    await appendApplication([
+    app.pendingSubmission ||= [
       now.toLocaleString(),
       applicationNumber,
       data.fullName || "",
@@ -252,7 +250,21 @@ async function handleApplication(number, answer, context) {
       "Application Submitted",
       now.toLocaleString(),
       nextFollowUp.toLocaleDateString()
-    ]);
+    ];
+
+    if (app.saving) {
+      return { completed: false, reply: lang === "ur" ? "درخواست محفوظ کی جا رہی ہے۔" : "Your application is being saved." };
+    }
+    app.saving = true;
+    try {
+      // A retry after an uncertain response must not submit the same application twice.
+      if (!await numberExists(String(number))) await appendApplication(app.pendingSubmission);
+    } catch (error) {
+      console.error("Franchise submission failed:", error.code || error.name || "unknown");
+      return { completed: false, reply: lang === "ur" ? "درخواست ابھی محفوظ نہیں ہو سکی۔ آپ کی معلومات اس سیشن میں موجود ہیں۔ دوبارہ کوشش کے لیے RETRY لکھیں۔" : "Your application could not be saved yet. Your answers remain in this session. Send RETRY to try again." };
+    } finally {
+      app.saving = false;
+    }
 
     registerUser(
       number,
