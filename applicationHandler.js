@@ -8,6 +8,7 @@ const { getLanguage } = require("./language");
 
 const {
   appendApplication,
+  getApplications,
   numberExists,
   generateApplicationNumber
 } = require("./googleSheets");
@@ -258,7 +259,13 @@ async function handleApplication(number, answer, context) {
     app.saving = true;
     try {
       // A retry after an uncertain response must not submit the same application twice.
-      if (!await numberExists(String(number))) await appendApplication(app.pendingSubmission);
+      const saved = app.saveAttempted && (await getApplications()).some(row =>
+        String(row[1]) === String(applicationNumber) && String(row[5]).replace(/\D/g, "") === String(number).replace(/\D/g, "")
+      );
+      if (!saved) {
+        app.saveAttempted = true;
+        await appendApplication(app.pendingSubmission);
+      }
     } catch (error) {
       console.error("Franchise submission failed:", error.code || error.name || "unknown");
       return { completed: false, reply: lang === "ur" ? "درخواست ابھی محفوظ نہیں ہو سکی۔ آپ کی معلومات اس سیشن میں موجود ہیں۔ دوبارہ کوشش کے لیے RETRY لکھیں۔" : "Your application could not be saved yet. Your answers remain in this session. Send RETRY to try again." };
